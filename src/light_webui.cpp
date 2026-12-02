@@ -115,14 +115,28 @@ namespace light_control
             Serial.println(brightness, 1);
         }
 
+        void light_control_server::on_settings_changed(etl::settings::sender_id source)
+        {
+            Serial.printf("[LightControl] Settings changed by source: %d (webui will be updated)\n", static_cast<uint8_t>(source));
+
+            if (auto value = data::app().get(); value)
+            {
+                Serial.printf("[LightControl] will set to webui: power=%s, brightness=%d\n", value->power ? "ON" : "OFF", int(value->brightness));
+                // Изменение пришло НЕ от webui — обновить интерфейс и не слать обратно, чтобы не было кольца
+                if (source != etl::settings::sender_id::webui) {
+                    m_update_UI = true;
+                }
+            }
+        }
+
         void light_control_server::stop()
         {
             Serial.println(F("[LightControl] stop() - cleaning up subscriptions"));
             
             // Отписка от изменений настроек
-            if(m_subscribed) {
-                data::app().unsubscribe(etl::settings::sender_id::webui);
-                m_subscribed = false;
+            if (m_subscription.has_value()) {
+                data::app().unsubscribe(*m_subscription);
+                m_subscription.reset();
                 Serial.println(F("[LightControl] Unsubscribed from settings changes"));
             }
             
@@ -157,29 +171,14 @@ namespace light_control
 
             // Подписка на изменения настроек от других источников (не webui)
             // Если изменения пришли не от webui, обновляем данные в веб-интерфейсе
-            m_subscribed = data::app().subscribe(
-                etl::settings::sender_id::webui,
-                [this](etl::settings::sender_id source) {
-                    Serial.printf("[LightControl] Settings changed by source: %d (webui will be updated)\n", static_cast<uint8_t>(source));
-                    // Данные изменились, веб-интерфейс получит их при следующем запросе через handle_api_state()
-                    // Дополнительных действий не требуется, т.к. данные хранятся глобально
-                    if(auto value = data::app().get(); value)
-                    {
-                        Serial.printf("[LightControl] will set to webui: power=%s, brightness,🔆=%d\n", value->power ? "✅" : "🔳", int(value->brightness));
-                        // Если изменение пришло НЕ от webui — запоминаем время для блокировки "эха"
-                        if (source != etl::settings::sender_id::webui) {
-                            m_update_UI = true; // обновить интерфейс и не слать обратно в сервер изменения до таймаута, чтобы избежать кольца
-                        }                        
-                    }
-                }
-            );
+            auto sub = data::app().subscribe_member<light_control_server, &light_control_server::on_settings_changed>(this);
 
-            if(m_subscribed) {
+            if (sub.valid()) {
+                m_subscription = sub;
                 Serial.println(F("[LightControl] Subscribed to settings changes"));
             } else {
                 Serial.println(F("[LightControl] Failed to subscribe to settings changes"));
             }
-
             // Попытка подключения к WiFi
             connect_from_saved_config();
 

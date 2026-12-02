@@ -239,7 +239,10 @@ namespace light_control
             virtual void stop() override;
 
         private:
-            bool m_subscribed = false;  ///< Флаг подписки на изменения настроек
+            etl::optional<etl::settings::subscription> m_subscription;  ///< Подписка на изменения настроек
+
+            /// Обработчик изменения настроек из другого источника
+            void on_settings_changed(etl::settings::sender_id source);
             // loop-back защита на таймаутах
             volatile bool m_update_UI = false; ///< Флаг указывающий, что нужно обновить UI по внешним данным
         };

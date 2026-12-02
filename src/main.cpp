@@ -142,7 +142,7 @@ void setup() {
     // Инициализация глобальных настроек тестового проекта
     light_control::data::app().init(light_control::data::kitchen_light_t{});
     // Подписка из модуля сенсоров, при изменении из webui будет устанавливать значения в подключенное оборудование
-    light_control::data::app().subscribe(etl::settings::sender_id::system, [](etl::settings::sender_id source) {
+    light_control::data::app().subscribe(nullptr, [](void*, etl::settings::sender_id source) {
         Serial.printf("[system] light_control data changed by source: %d\n", static_cast<uint8_t>(source));
         if(auto data = light_control::data::app().get(); data)
         {

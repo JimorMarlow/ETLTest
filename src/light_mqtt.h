@@ -104,8 +104,11 @@ namespace light_mqtt
         // MQTT менеджер
         etl::shared_ptr<etl::mqtt::manager> m_mqtt_mgr;
 
-        // Флаг подписки на изменения light_control::data::app()
-        bool m_light_subscribed = false;
+        // Подписка на изменения light_control::data::app()
+        etl::settings::subscription m_light_subscription;
+
+        /// Обработчик изменения настроек из другого источника
+        void on_light_settings_changed(etl::settings::sender_id source);
 
         // Топики
         static const char* TOPIC_POWER_SET;          ///< Топик установки питания

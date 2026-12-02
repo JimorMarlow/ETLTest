@@ -74,11 +74,8 @@ namespace light_mqtt
         };
         m_mqtt_mgr->set_message_callback(msg_cb);
 
-        // Установка callback на статус
-        auto status_cb = [this](etl::mqtt::status_t status) {
-            this->on_mqtt_status_changed(status);
-        };
-        m_mqtt_mgr->subscribe_status(etl::settings::sender_id::user1, status_cb);
+        // Подписка на статус менеджера MQTT
+        m_mqtt_mgr->subscribe_member<light_manager, &light_manager::on_mqtt_status_changed>(this);
 
         // Инициализация
         if (!m_mqtt_mgr->begin())
@@ -89,19 +86,9 @@ namespace light_mqtt
 
         // Подписка на изменения light_control::data::app()
         // При изменении данных из webui - публикуем состояние в MQTT
-        m_light_subscribed = light_control::data::app().subscribe(
-            etl::settings::sender_id::mqtt,
-            [this](etl::settings::sender_id source) {
-                // Если изменения пришли НЕ от mqtt (например из webui), публикуем в MQTT
-                if (source != etl::settings::sender_id::mqtt)
-                {
-                    Serial.println(F("[light_mqtt] light_control data changed (not from MQTT), publishing state"));
-                    publish_current_state();
-                }
-            }
-        );
+        m_light_subscription = light_control::data::app().subscribe_member<light_manager, &light_manager::on_light_settings_changed>(this);
 
-        if (m_light_subscribed)
+        if (m_light_subscription.valid())
         {
             Serial.println(F("[light_mqtt] Subscribed to light_control::data::app()"));
         }
@@ -117,15 +104,25 @@ namespace light_mqtt
         return true;
     }
 
+    void light_manager::on_light_settings_changed(etl::settings::sender_id source)
+    {
+        // Если изменения пришли НЕ от mqtt (например из webui), публикуем в MQTT
+        if (source != etl::settings::sender_id::mqtt)
+        {
+            Serial.println(F("[light_mqtt] light_control data changed (not from MQTT), publishing state"));
+            publish_current_state();
+        }
+    }
+
     void light_manager::stop()
     {
         Serial.println(F("[light_mqtt] stop()"));
 
         // Отписка от light_control::data::app()
-        if (m_light_subscribed)
+        if (m_light_subscription.valid())
         {
-            light_control::data::app().unsubscribe(etl::settings::sender_id::mqtt);
-            m_light_subscribed = false;
+            light_control::data::app().unsubscribe(m_light_subscription);
+            m_light_subscription = {};
             Serial.println(F("[light_mqtt] Unsubscribed from light_control data"));
         }
 
