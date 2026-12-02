@@ -1,6 +1,6 @@
 # Задача: рефакторинг etl::settings::notify
 
-Статус: план, работа не начата. Создано 2026-11-24.
+Статус: **выполнено 2026-12-02** — ETL 2.0.0, ETLTest 2.0.0, Moonshine 1.8.1. Создано 2026-11-24.
 
 ## Требования к разработке
 
@@ -150,82 +150,112 @@ namespace etl::settings {
 
 ## Этапы работ
 
-### Этап 0. Подготовка (полдня)
+### Этап 0. Подготовка — выполнено
 
-- [ ] Зафиксировать текущее поведение: прогнать `test_settings()` на всех трёх окружениях ETL,
-      записать вывод в history.
-- [ ] Записать в history текущие RAM/Flash по трём env (база для сравнения после рефакторинга).
-- [ ] Согласовать с пользователем целевой API и ответы на открытые вопросы (см. ниже).
+- [x] Зафиксировать текущее поведение и базовые размеры: сборка трёх env ETL, цифры записаны
+      в раздел «Итог» ниже (отдельный history-файл не заводился).
+- [x] Записать текущие RAM/Flash по трём env (база для сравнения после рефакторинга).
+- [x] Согласовать целевой API и ответы на открытые вопросы (см. «Принятые решения»).
 
-### Этап 1. Убрать `std::function` и кучу
+### Этап 1. Убрать `std::function` и кучу — выполнено
 
-- [ ] В `notify` заменить `change_callback*` на POD-пару `{void* ctx; void (*fn)(void*, sender_id);}`.
-- [ ] Убрать `new`/`delete` из `subscribe()`/`unsubscribe()`/деструктора.
-- [ ] Перегрузку `subscribe(sender_id, std::function)` **не оставлять**: решено, что совместимость
+- [x] В `notify` заменить `change_callback*` на POD-пару `{void* ctx; void (*fn)(void*, sender_id);}`.
+- [x] Убрать `new`/`delete` из `subscribe()`/`unsubscribe()`/деструктора.
+- [x] Перегрузку `subscribe(sender_id, std::function)` **не оставлять**: решено, что совместимость
       со старым API не нужна, потребители мигрируют сразу.
-- [ ] Сборка трёх env ETL, тест settings зелёный, RAM не выросла.
+- [x] Сборка трёх env ETL, тест settings зелёный. RAM на ESP8266 выросла на 916 байт, но целиком
+      за счёт `.rodata` (тексты новых тестов), `.data`/`.bss` не изменились — см. «Итог».
 
-### Этап 2. Безопасная рассылка
+### Этап 2. Безопасная рассылка — выполнено
 
-- [ ] Отложенное удаление: во время обхода помечать слоты, чистить после цикла.
-- [ ] Флаг «идёт рассылка»; `set()` из callback — лог + запрет (или очередь отложенных событий).
-- [ ] Новые тесты: отписка из своего callback; повторная `subscribe()` в callback; рекурсивный `set()`.
-- [ ] Сборка трёх env.
+- [x] Отложенное удаление: во время обхода слот только помечается, чистка после цикла.
+- [x] Флаг «идёт рассылка»: вложенный `notify_changed` отбрасывается и считается (`nested_dropped()`).
+- [x] Новые тесты: отписка из своего callback, повторная подписка, вложенная рассылка.
+- [x] Сборка трёх env.
 
-### Этап 3. Разделить источник и подписчика
+### Этап 3. Разделить источник и подписчика — выполнено
 
-- [ ] `subscribe()` возвращает `subscription` (handle), `unsubscribe(handle)`.
-- [ ] Снять ограничение «один подписчик на id»: несколько подписчиков на одно событие.
-- [ ] Обновить `etl_test.cpp`: сценарии с двумя подписчиками на одно имя.
-- [ ] Сборка трёх env.
+- [x] `subscribe()` возвращает `subscription` (handle), `unsubscribe(handle)`.
+- [x] Снять ограничение «один подписчик на id»: несколько подписчиков на одно событие.
+- [x] Обновить `etl_test.cpp`: сценарии с несколькими подписчиками, ёмкостью и переиспользованием слота.
+- [x] Сборка трёх env.
 
-### Этап 4. Обобщить по payload и убрать дублирование
+### Этап 4. Обобщить по payload и убрать дублирование — выполнено
 
-- [ ] `notify<TEvent, MaxSubscribers>`; `data<T>` = `notify<sender_id>`, `wifi::manager` =
-      `notify<etl::wifi::status_t>`, `mqtt::manager` — по той же схеме.
-- [ ] Удалить `subscribe_status`/`unsubscribe_status`/`m_status_callbacks`/`notify_status_change`
+- [x] `notify<TEvent, MaxSubscribers>`; `data<T>` = `notify<sender_id>`, `wifi::manager` и
+      `mqtt::manager` — `notify<status_t>`.
+- [x] Удалить `subscribe_status`/`unsubscribe_status`/`m_status_callbacks`/`notify_status_change`
       из `etl_wifi.*` и `etl_mqtt.*`.
-- [ ] `etl_webui_base`: убрать `s_instance_counter` и `user1 + (n % 3)`, хранить `subscription`.
-- [ ] Удалить `sender_id::count`, `sender_id::user1..user3` и `sender_id::broadcast`; добавить
+- [x] `etl_webui_base`: убран `s_instance_counter` и генерация `user1 + (n % 3)`, подписка по handle.
+- [x] Удалить `sender_id::count`, `sender_id::user1..user3` и `sender_id::broadcast`; добавлен
       `sender_id::ntp` (синхронизация времени по NTP после подключения к WiFi).
-- [ ] `to_string(sender_id)` перевести на X-macro: один список `ETL_SENDER_ID_LIST(X)` задаёт и
-      enum, и строки, чтобы они не расходились.
-- [ ] Сборка трёх env, `test_all()` на плате по запросу пользователя.
+- [x] `to_string(sender_id)` через X-macro `ETL_SETTINGS_SENDER_ID_LIST`.
+- [x] Сборка трёх env; `test_all()` прогнан на esp32c3 через ETLTest.
 
-### Этап 5. Версия и выпуск ETL
+### Этап 5. Версия и выпуск ETL — выполнено
 
-- [ ] `src/etl/etl_version.h`: 1.1.5 → **2.0.0** (ломающее изменение), затем `python sync_version.py`.
-- [ ] Раздел в `README.md` в существующем стиле (русский): явно перечислить удалённое
-      (`user1..user3`, `count`, `broadcast`, слоты, `std::function`) и добавленное
-      (`sender_id::ntp`, handle, X-macro для `to_string`).
-- [ ] `library.json`: `headers` и `build.srcFilter` синхронизированы, если менялся состав файлов.
-- [ ] Три env + `test_all` на подключённой плате (спросить пользователя).
+- [x] `src/etl/etl_version.h`: 1.1.5 → **2.0.0**, `python sync_version.py`.
+- [x] Раздел в `README.md` в существующем стиле (русский) с перечнем удалённого и добавленного.
+- [x] `library.json`: состав файлов не менялся, правка `headers`/`srcFilter` не потребовалась.
+- [x] Три env собраны; `test_all()` на плате — через ETLTest (см. примечание в «Итог»).
 
-### Этап 6. Миграция ETLTest
+### Этап 6. Миграция ETLTest — выполнено
 
-- [ ] `src/version.h`: 1.2.1 → **2.0.0** — версия ETLTest держится на уровне ETL (он компаньон
-      библиотеки), затем `python sync_version.py` и обновление `package.json`.
-- [ ] `platformio.ini`: `ETL@^1.1.4` → `^2.0.0`.
-- [ ] `src/light_webui.cpp:160-175` — `subscribe(cb)` вместо `subscribe(sender_id::webui, cb)`,
-      handle в `light_webui.h:242` как `etl::optional<subscription>`.
-- [ ] `src/light_webui.cpp:124` — `unsubscribe(handle)`.
-- [ ] `src/light_mqtt.cpp:92-102,127` — то же; новый guard `source == sender_id::mqtt → return`.
-- [ ] `src/light_mqtt.cpp:81` — `subscribe_status` больше нет, подписка на статус через общую шину.
-- [ ] `src/main.cpp:145-154` — `subscribe(cb)` с фильтром источника.
-- [ ] `src/etl_amqtt.{h,cpp}` — удалить форк: mqtt-код в ETLTest считается черновиком
-      (см. «Текущее состояние MQTT»), совместимость не нужна, модуль переписывается под
-      будущий асинхронный клиент вместе с библиотечным.
-- [ ] Шесть конфигураций собираются; при необходимости — проверка на трёх платах по запросу.
+- [x] `src/version.h`: 1.2.1 → **2.0.0**, `sync_version.py`, `package.json`.
+- [x] `platformio.ini`: `ETL@^1.1.4` → `^2.0.0` (сначала локальная `../ETL`, после тега — GitHub).
+- [x] `light_webui`: `subscribe_member` + обработчик вынесен в `on_settings_changed()`,
+      handle хранится как `etl::optional<subscription>`.
+- [x] `light_webui`: отписка по дескриптору в `stop()`.
+- [x] `light_mqtt`: подписка на настройки через `subscribe_member`, guard `source == mqtt`.
+- [x] `light_mqtt`: `subscribe_status` заменён на `subscribe_member` к `notify<status_t>`.
+- [x] `main.cpp`: подписка «системы» переведена на новый API.
+- [x] `etl_amqtt.{h,cpp}` и `light_amqtt.{h,cpp}` удалены (форк нерабочего async-клиента).
+- [x] Шесть конфигураций собираются; тесты на esp32c3 — все OK, утечек 0. На остальных платах
+      не проверялось: подключена только esp32c3.
 
-### Этап 7. Moonshine
+### Этап 7. Moonshine — выполнено
 
-- [ ] `platformio.ini`: `ETL@^1.1.5` → `^2.0.0`.
-- [ ] `src/version.h`: 1.7.3 → **1.8.0** (MINOR). В Moonshine правок почти нет; если их не
-      появится, мажор до 2.0.0 был бы обманом — 1.8.0 честно означает «обновили зависимость».
-      Если по ходу всё же придётся править его код — поднять до 2.0.0, решить по факту.
-- [ ] Проверить `set_wifi_manager()` (`web-ui.cpp:706,717`) и `on_wifi_status_changed` — если
-      сигнатуры не менялись, правок нет.
-- [ ] Сборка `esp32-wroom-38u`; на плате — по запросу.
+- [x] `platformio.ini`: `ETL@^1.1.5` → `^2.0.0`.
+- [x] `src/version.h`: 1.7.3 → **1.8.0**, затем **1.8.1** — отдельным патчем (uptime от включения,
+      вне первоначального плана).
+- [x] `set_wifi_manager()` и `on_wifi_status_changed` — сигнатуры не изменились, правок в коде нет.
+- [x] Сборка `esp32-wroom-38u`; на плате проверено пользователем: сервер `moonshine.local` работает,
+      AP+STA, mDNS, `/api/state` отдаёт растущий uptime.
+
+## Итог (2026-12-02)
+
+Версии: **ETL 2.0.0**, **ETLTest 2.0.0**, **Moonshine 1.8.1**.
+
+Сборки (все успешны):
+
+| Проект | env | RAM | Flash |
+|---|---|---|---|
+| ETL | esp8266 | 37 448 (45.7%) | 341 139 |
+| ETL | esp32c3 | 20 816 (6.4%) | 492 762 |
+| ETL | esp32-wroom-32u | 30 860 (9.4%) | 483 687 |
+| ETLTest | d1_mini_lite / nodemcuv3 | 37 744 (46.1%) | — |
+| ETLTest | esp32c3 | 21 860 (6.7%) | — |
+| ETLTest | esp32-wroom-32u / 30u / 38u | 30 852 (9.4%) | — |
+| Moonshine | esp32-wroom-38u | 51 424 (15.7%) | 1 199 724 (38.1%) |
+
+База до рефакторинга (ETL 1.1.5): esp8266 — 36 532 RAM / 339 855 flash; esp32c3 — 20 816 / 491 470;
+esp32-wroom-32u — 30 860 / 482 219.
+
+Про «рост RAM на ESP8266» (+916): проверено по секциям — `.data` и `.bss` не изменились,
+прирост целиком в `.rodata`, а туда на ESP8266 попадают строковые литералы. Источник —
+сообщения новых тестов (`test_settings` в объектном файле занимает 1653 байта), а не сам механизм
+подписок. На ESP32 `.rodata` уходит во flash, поэтому RAM там не изменилась.
+
+Проверка на железе: ETLTest на esp32c3 — `test_all()` прошёл полностью, `MEMORY LEAKS: 0`,
+включая новые тесты подписок. Moonshine на WROOM-38U — веб-сервер, переключение режимов Wi-Fi
+и uptime проверены через HTTP.
+
+Примечание: тестовое приложение самого ETL на esp32c3 не печатает в UART0 — плата выводит
+консоль через USB CDC (`ARDUINO_USB_CDC_ON_BOOT`), поэтому прогон тестов делался из ETLTest,
+где этот флаг включён. Это особенность платы, не ошибка библиотеки.
+
+Предупреждения, которые остались и не связаны с рефакторингом: удаление `PubSubClient` через
+`etl::shared_ptr` (ESP8266) и `-Wdeprecated-copy` на `kitchen_light_t` (ESP32).
 
 ## Таблица изменений ETLTest (чек-лист миграции)
 
