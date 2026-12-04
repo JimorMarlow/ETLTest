@@ -158,6 +158,9 @@ Two different things, two different tools:
 - ESP8266 and ESP32 building at the same time — a change to one platform must not break the other.
 - No STL: only `etl::` (`vector`, `array`, `lookup`, ...), no exceptions and no RTTI, no unnecessary
   dynamic allocations.
+- **Never raise the ETL version in `lib_deps` on your own.** Ask the user and wait for an explicit
+  "yes": the pin means switching the bench to a specific release, which may not be published yet —
+  a silent bump turns every future build into an unresolvable dependency.
 - Version: `src/version.h` is the source of truth; `sync_version.py` (a build pre-script) copies it
   into `package.json`. PATCH for regular changes, MINOR for new features. After changing the version
   by hand run `python sync_version.py`.
