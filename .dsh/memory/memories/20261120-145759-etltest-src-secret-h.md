@@ -8,4 +8,4 @@ tags: secrets, etltest, build
 
 # ETLTest: не перезаписывать src/secret.h
 
-В ETLTest файл src/secret.h содержит реальные учётные данные MQTT: он в репозиторий не входит (git-ignored), а восстанавливается копированием из приватного C:\Projects\Arduino\ETLSecrets\secret.h. Никогда не копировать поверх него src/secret.h.example (это шаблон с заглушками) — для проверки сборки с USE_WIFI_UI_SERVER использовать уже существующий secret.h. Если файл потерян, восстановить из ETLSecrets и сверить SHA256.
+В ETLTest файл src/secret.h содержит реальные учётные данные MQTT: он в репозиторий не входит (git-ignored) и восстанавливается копированием из приватного репозитория ETLSecrets (локально — `..\ETLSecrets\secret.h` рядом с проектами). Никогда не копировать поверх него src/secret.h.example: это шаблон с заглушками. Если файл потерян, восстановить из ETLSecrets и сверить SHA256 с источником.

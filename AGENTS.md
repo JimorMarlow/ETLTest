@@ -85,7 +85,7 @@ Three test boards cover all six environments:
 
 ## Local ETL debugging
 
-ETL is normally taken from GitHub (`https://github.com/JimorMarlow/ETL@^2.1.2`). To test a local
+ETL is normally taken from GitHub (`https://github.com/JimorMarlow/ETL@^2.1.3`). To test a local
 copy, replace that line with `../ETL` in `[env] lib_deps` — and restore the GitHub line before
 handing the work back, otherwise the project no longer pins what it tests.
 
@@ -168,6 +168,9 @@ Two different things, two different tools:
 - `src/secret.h` is not in the repository: `src/secret.h.example` is the template, the real file
   comes from the private `ETLSecrets` repo and is git-ignored. Never commit it, and never put real
   credentials into `platformio.ini` — the `mywifissid` / `mypass` placeholders stay placeholders.
+- `.dsh/memory/` keeps the project memories (`.dsh/memory/MEMORY.md` is the index). They are
+  committed on purpose, so every session on every machine sees them: do not add `.dsh/` to
+  `.gitignore`, and extend an existing memory instead of creating a near-duplicate.
 - `docs/` holds task descriptions (`tasks/`), HTML prototypes and the older
   `rules/qwen_make_no_mistakes.md`. `AGENTS.md` is the only instruction file now: the former
   top-level `rules/README.md` and `QWEN.md` are merged into it and deleted — do not recreate them,
@@ -178,9 +181,11 @@ Two different things, two different tools:
 - Minimal diff: same style, same names; never reformat someone else's file wholesale.
 - Comments — to the point and in Russian; do not comment the obvious.
 - Answer the user in Russian.
-- Never commit or push to git yourself. On request, prepare a commit message (short, in Russian, in
-  the style of the history: `v1.2.0 - migration to ETLv1.2.x with API core ESP32 3.x`) and show it —
-  the user pushes it after review.
+- Never commit or push to git yourself. On request, prepare a commit message and show it — the user
+  pushes it after review.
+- Language split: the `readme.md` history and code comments are in Russian, **commit messages are in
+  English** — subject `vX.Y.Z area: what changed`, then the details. Do not translate a commit
+  message back into Russian and do not write the readme history in English.
 
 ## Accuracy
 
