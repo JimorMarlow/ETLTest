@@ -21,8 +21,11 @@
 | Плата | Микроконтроллер | Окружение PlatformIO |
 |-------|-----------------|----------------------|
 | WEMOS D1 Mini | ESP8266EX | `d1_mini_lite` |
+| NodeMCU v3 | ESP8266EX | `nodemcuv3` |
 | ESP32 C3 Super Mini | ESP32-C3FH4 | `esp32c3` |
 | ESP32-WROOM-32U | ESP32 | `esp32-wroom-32u` |
+| SAMIROB WROOM ESP32 30 pin | ESP32 | `esp32-wroom-30u` |
+| SAMIROB WROOM ESP32 38 pin | ESP32 | `esp32-wroom-38u` |
 
 ### Link: [ESP32 30 Pin vs 38 Pin Development Boards](https://zaitronics.com.au/blogs/guides/esp32-30-pin-vs-38-pin-development-boards?srsltid=AfmBOooAZg5WLt3bgtmTELwcuG8imrWg5joXwL56mScAKI5R04TmMIhI)
 
@@ -179,6 +182,14 @@ JimorMarlow
 Если вы нашли ошибку или хотите предложить улучшения, создайте issue или pull request в репозитории.
 
 ## 📋 Hystory
+### v2.0.1
+- переход на ETL 2.1.2: `little_fs::begin()` больше не даёт ошибок `esp_littlefs: mount failed` на первом
+  включении устройства без файловой системы — ФС создаётся при первом же монтировании
+- ETL 2.1.2: весь платформенный код библиотеки на `ETL_ESP32`/`ETL_ESP8266`, `library.json headers` приведены
+  к фактическому дереву
+- уточнение: на ядре 3.x `ESP32` определён как совместимый `-DESP32=ESP32` из `platform.txt`, полагаться на него нельзя
+- проверено на esp32c3 после полного стирания flash: с первого старта все тесты OK, утечек памяти 0
+
 ### v2.0.0
 - переход на ETL 2.0.0: `etl::settings::notify` с POD-callback и дескриптором подписки
 - `light_webui`: подписка через `subscribe_member`, отписка по дескриптору (`etl::optional<subscription>`)
@@ -190,7 +201,7 @@ JimorMarlow
 
 ### v1.2.1
 - переход на `platform = espressif32 @ ^8.0.0` во всех ESP32-окружениях (ядро Arduino 3.3.12)
-- `light_*` и `etl_amqtt`: платформенные ветки переведены с `ESP32`/`ESP8266` на `ETL_ESP32`/`ETL_ESP8266` из `etl/etl_defines.h` (на ядре 3.x `ESP32` не определён и код собирался в пустоту)
+- `light_*` и `etl_amqtt`: платформенные ветки переведены с `ESP32`/`ESP8266` на `ETL_ESP32`/`ETL_ESP8266` из `etl/etl_defines.h` (на ядре 3.x `ESP32` живёт только как совместимый `-DESP32=ESP32` из `platform.txt`, опираться на него нельзя)
 - каталог `littlefs/` переименован в `partitions/` (схемы разбиения Flash)
 - добавлен `AGENTS.md` — правила для ИИ-агентов (заменил `rules/README.md` и `QWEN.md`)
 

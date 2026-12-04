@@ -4,9 +4,8 @@
 (`etl::vector`, `array`, `lookup`, `queue`, `optional`, `filter`, `led`, `settings`, `little_fs`,
 `wifi`, `webui`, `mqtt`, `espnow`, ...). The library code is **not** in this repository:
 `platformio.ini` pulls ETL from GitHub through `lib_deps`, and `src/main.cpp` runs
-`etl::unittest::test_all(Serial)` on the board. `src/light_*.{h,cpp}` are an optional
-WEB-UI/MQTT experiment, compiled only under `USE_WIFI_UI_SERVER` (currently commented out in
-`main.cpp`).
+`etl::unittest::test_all(Serial)` on the board. `src/` holds only the test bench — `main.cpp`,
+`pinout.h`, `version.h`; the WEB-UI/MQTT experiment was removed in v2.0.0.
 
 The local ETL checkout lives next to this repository: `C:\Projects\Arduino\ETL`.
 
@@ -86,7 +85,7 @@ Three test boards cover all six environments:
 
 ## Local ETL debugging
 
-ETL is normally taken from GitHub (`https://github.com/JimorMarlow/ETL@^1.1.4`). To test a local
+ETL is normally taken from GitHub (`https://github.com/JimorMarlow/ETL@^2.1.2`). To test a local
 copy, replace that line with `../ETL` in `[env] lib_deps` — and restore the GitHub line before
 handing the work back, otherwise the project no longer pins what it tests.
 
@@ -112,14 +111,15 @@ is a configuration error, not a warning to live with.
 - ESP32 environments use `platform = espressif32 @ ^8.0.0` (Arduino core 3.x, currently 3.3.12).
   The pin must be present in **every** ESP32 env (`esp32c3`, `esp32-wroom-32u/30u/38u`) — that is
   what keeps the test bench on core 3.x instead of silently building against an older core.
-- The commented-out `-D ESP32` lines in `platformio.ini` stay commented out: under core 3.x `ESP32`
-  is not defined, and defining it by hand only hides which branch is really compiled.
+- The commented-out `-D ESP32` lines in `platformio.ini` stay commented out: the core already passes
+  `-DESP32=ESP32` as a compatibility define, and adding our own only hides which branch is really
+  compiled. Platform branches go through `ETL_ESP32` / `ETL_ESP8266`.
 - ESP32 envs need `-std=gnu++17` plus `build_unflags = -std=gnu++11, -Wregister` — core 3.x does
   not build this code as gnu++11.
 - `lib_ldf_mode = deep` (not `deep+`): otherwise the system FS and Network libraries are not pulled
   into the build, and the ESP32 build fails with `Network.h: No such file or directory`.
-- Dependencies are pinned (GTimer, FileData, ArduinoJson, PubSubClient, ETL); `async-mqtt-client` is
-  taken from a git URL. Add a new library only on request; do not bump versions "while at it".
+- Dependencies are pinned (GTimer, FileData, ArduinoJson, `bertmelis/espMqttClient`, ETL). Add a new
+  library only on request; do not bump versions "while at it".
 
 ## Platform-specific code: ETL_ESP32 / ETL_ESP8266 and BOARD_xxx
 
@@ -142,13 +142,14 @@ Two different things, two different tools:
 #endif
 ```
 
-- **Never `#ifdef ESP32`.** Since `espressif32 @ ^8.0.0` (core 3.x) `ESP32` is not defined, so the
-  guard silently compiles the file to nothing and the failure only shows up on the device. That is
-  exactly how ETL's `etl_led` broke when moving to 8.x.
+- **Never `#ifdef ESP32`.** Under `espressif32 @ ^8.0.0` (core 3.x) `ESP32` survives only as the
+  framework's compatibility define `-DESP32=ESP32`: the guard compiles today, but it is not ours to
+  rely on — once the platform drops that define the whole block silently stops compiling, leaving a
+  `#pragma message` stub, and the failure shows up only on the device. That is how ETL's `etl_led`
+  broke on 8.x.
 - `ESP8266` is still defined, but use `ETL_ESP8266` anyway, so both branches look the same.
-- `src/light_*.{h,cpp}` and `src/etl_amqtt.*` are already converted to the ETL macros (v1.2.1) —
-  keep them that way. Before v1.2.1 they used `#if defined(ESP8266) || defined(ESP32)`, so on core
-  3.x the ESP32 build lost `light_web_server_t` and the whole implementations.
+- The files that carried the old guards (`src/light_*`, `src/etl_amqtt.*`) were removed in v2.0.0.
+  Any new platform-specific code in `src/` must use the ETL macros from the start.
 - `#warning "ETL: Platform not detected. ETL_ESP8266 / ETL_ESP32 are undefined."` in the log is an
   environment configuration error (or a forgotten include), not a warning to deal with later.
 
